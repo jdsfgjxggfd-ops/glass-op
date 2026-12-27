@@ -1,0 +1,36 @@
+name: Build LiquidGlass Dylib
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check Xcode & iOS SDK
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Compile LiquidGlassOverlay.dylib
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          clang -target arm64-apple-ios17.0 -isysroot "$SDK" -c Entry.c -o Entry.o
+          swiftc -target arm64-apple-ios17.0 -sdk "$SDK" -parse-as-library -emit-object LiquidGlassTweak.swift -o LiquidGlassTweak.o
+          swiftc -target arm64-apple-ios17.0 -sdk "$SDK" -emit-library Entry.o LiquidGlassTweak.o \
+            -Xlinker -install_name -Xlinker @rpath/LiquidGlassOverlay.dylib \
+            -framework UIKit -framework SwiftUI -framework Network -framework Foundation \
+            -o LiquidGlassOverlay.dylib
+          codesign --force --sign - LiquidGlassOverlay.dylib
+          file LiquidGlassOverlay.dylib
+
+      - name: Upload Dylib Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LiquidGlassOverlay-dylib
+          path: LiquidGlassOverlay.dylib
