@@ -7,13 +7,21 @@ on:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-latest
+    timeout-minutes: 5
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check Xcode & iOS SDK
+      - name: Select Latest Xcode
         run: |
+          ls -d /Applications/Xcode*.app
+          BEST_XCODE=$(for x in /Applications/Xcode*.app; do
+            ver=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$x/Contents/Info.plist" 2>/dev/null || echo "0")
+            echo "$ver|$x"
+          done | sort -t. -k1,1n -k2,2n | tail -n 1 | cut -d'|' -f2-)
+          echo "Using Xcode: $BEST_XCODE"
+          sudo xcode-select -s "$BEST_XCODE"
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
